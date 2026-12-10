@@ -28,20 +28,6 @@ spec:
         limits: {memory: 512Mi}
       volumeMounts:
         - {name: mysql-data, mountPath: /var/lib/mysql}
-    - name: app-builder
-      image: ghcr.io/osscontainertools/kaniko:v1.28.0-debug@sha256:eaa584c90089955adc0c48773c4e4670b55383eb13372bbf56a9cf7238bde69f
-      command: ['/busybox/cat']
-      tty: true
-      resources:
-        requests: {cpu: 100m, memory: 128Mi}
-        limits: {memory: 768Mi}
-    - name: db-builder
-      image: ghcr.io/osscontainertools/kaniko:v1.28.0-debug@sha256:eaa584c90089955adc0c48773c4e4670b55383eb13372bbf56a9cf7238bde69f
-      command: ['/busybox/cat']
-      tty: true
-      resources:
-        requests: {cpu: 50m, memory: 64Mi}
-        limits: {memory: 384Mi}
   volumes:
     - {name: mysql-data, emptyDir: {}}
 '''
@@ -69,6 +55,7 @@ spec:
                 '''
             }
         }
+
         stage('Check Kubernetes and live DB connectivity') {
             steps {
                 container('tools') {
@@ -86,6 +73,7 @@ spec:
                 }
             }
         }
+
         stage('Restore and validate GitHub dump') {
             steps {
                 container('mysql') {
@@ -93,30 +81,7 @@ spec:
                 }
             }
         }
-        stage('Build application image') {
-            steps {
-                container(name: 'app-builder', shell: '/busybox/sh') {
-                    sh '''#!/busybox/sh
-                        set -eu
-                        /kaniko/executor --context "dir://$WORKSPACE" --dockerfile "$WORKSPACE/Dockerfile" \\
-                          --no-push --no-push-cache --digest-file "$WORKSPACE/coin-app.digest"
-                        printf 'Built Coin app image: '; cat "$WORKSPACE/coin-app.digest"
-                    '''
-                }
-            }
-        }
-        stage('Build database image') {
-            steps {
-                container(name: 'db-builder', shell: '/busybox/sh') {
-                    sh '''#!/busybox/sh
-                        set -eu
-                        /kaniko/executor --context "dir://$WORKSPACE" --dockerfile "$WORKSPACE/db/Dockerfile" \\
-                          --no-push --no-push-cache --digest-file "$WORKSPACE/coin-db.digest"
-                        printf 'Built Coin database image: '; cat "$WORKSPACE/coin-db.digest"
-                    '''
-                }
-            }
-        }
+
         stage('Check live application and frontend') {
             steps {
                 container('tools') {
